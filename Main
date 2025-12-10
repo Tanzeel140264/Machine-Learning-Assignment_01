@@ -1,0 +1,232 @@
+"""
+MLP Depth vs Width Analysis - Simple Google Colab Version
+This code demonstrates how network depth and width affect MLP performance
+"""
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons, make_circles
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPClassifier
+from sklearn.metrics import accuracy_score
+import warnings
+warnings.filterwarnings('ignore')
+
+print("=" * 60)
+print("MLP: Impact of Network Depth and Width")
+print("=" * 60)
+
+# ============================================================
+# STEP 1: Create Dataset
+# ============================================================
+print("\n[STEP 1] Creating dataset...")
+
+# Using make_moons - a classic non-linear dataset
+X, y = make_moons(n_samples=1000, noise=0.2, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+# Visualize the dataset
+plt.figure(figsize=(8, 6))
+plt.scatter(X[y==0][:, 0], X[y==0][:, 1], c='blue', label='Class 0', alpha=0.6)
+plt.scatter(X[y==1][:, 0], X[y==1][:, 1], c='red', label='Class 1', alpha=0.6)
+plt.title('Dataset: Two Moons (Non-linear Problem)', fontsize=14, fontweight='bold')
+plt.xlabel('Feature 1')
+plt.ylabel('Feature 2')
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.show()
+
+print(f"✓ Dataset created: {len(X_train)} training samples, {len(X_test)} test samples")
+
+# ============================================================
+# STEP 2: Test Different WIDTHS (fixing depth = 2 layers)
+# ============================================================
+print("\n[STEP 2] Testing different WIDTHS...")
+print("(Keeping depth constant at 2 hidden layers)")
+
+# Different widths to test
+widths = [5, 10, 20, 50, 100]
+width_accuracies = []
+
+for width in widths:
+    # Create MLP with 2 hidden layers, each with 'width' neurons
+    mlp = MLPClassifier(
+        hidden_layer_sizes=(width, width),  # 2 layers with same width
+        max_iter=500,
+        random_state=42,
+        activation='relu'
+    )
+
+    # Train the model
+    mlp.fit(X_train, y_train)
+
+    # Test accuracy
+    y_pred = mlp.predict(X_test)
+    accuracy = accuracy_score(y_test, y_pred)
+    width_accuracies.append(accuracy)
+
+    print(f"  Width = {width:3d} neurons per layer → Accuracy: {accuracy*100:.2f}%")
+
+# Plot results
+plt.figure(figsize=(10, 5))
+plt.subplot(1, 2, 1)
+plt.plot(widths, width_accuracies, marker='o', linewidth=2, markersize=8, color='blue')
+plt.xlabel('Width (neurons per layer)', fontsize=12)
+plt.ylabel('Test Accuracy', fontsize=12)
+plt.title('Effect of Network WIDTH', fontsize=14, fontweight='bold')
+plt.grid(True, alpha=0.3)
+plt.ylim([0.7, 1.0])
+
+# ============================================================
+# STEP 3: Test Different DEPTHS (fixing width = 20 neurons)
+# ============================================================
+print("\n[STEP 3] Testing different DEPTHS...")
+print("(Keeping width constant at 20 neurons per layer)")
+
+# Different depths to test
+depths = [1, 2, 3, 4, 5]
+depth_accuracies = []
+
+for depth in depths:
+    # Create MLP with 'depth' hidden layers, each with 20 neurons
+    hidden_layers = tuple([20] * depth)  # (20,) or (20, 20) or (20, 20, 20), etc.
+
+    mlp = MLPClassifier(
+        hidden_layer_sizes=hidden_layers,
+        max_iter=500,
+        random_state=42,
+        activation='relu'
+    )
+
+    # Train the model
+    mlp.fit(X_train, y_train)
+
+    # Test accuracy
+    y_pred = mlp.predict(X_test)
+    accuracy = accuracy_score(y_test, y_pred)
+    depth_accuracies.append(accuracy)
+
+    print(f"  Depth = {depth} hidden layer(s) → Accuracy: {accuracy*100:.2f}%")
+
+# Plot results
+plt.subplot(1, 2, 2)
+plt.plot(depths, depth_accuracies, marker='s', linewidth=2, markersize=8, color='green')
+plt.xlabel('Depth (number of hidden layers)', fontsize=12)
+plt.ylabel('Test Accuracy', fontsize=12)
+plt.title('Effect of Network DEPTH', fontsize=14, fontweight='bold')
+plt.grid(True, alpha=0.3)
+plt.ylim([0.7, 1.0])
+plt.xticks(depths)
+
+plt.tight_layout()
+plt.show()
+
+# ============================================================
+# STEP 4: Summary and Comparison
+# ============================================================
+print("\n" + "=" * 60)
+print("SUMMARY OF RESULTS")
+print("=" * 60)
+
+best_width = widths[np.argmax(width_accuracies)]
+best_width_acc = max(width_accuracies)
+best_depth = depths[np.argmax(depth_accuracies)]
+best_depth_acc = max(depth_accuracies)
+
+print(f"\n📊 WIDTH Analysis:")
+print(f"   Best width: {best_width} neurons → {best_width_acc*100:.2f}% accuracy")
+print(f"   Observation: ", end="")
+if width_accuracies[-1] < width_accuracies[-2]:
+    print("Wider networks don't always perform better!")
+else:
+    print("Performance improves with width.")
+
+print(f"\n📊 DEPTH Analysis:")
+print(f"   Best depth: {best_depth} layers → {best_depth_acc*100:.2f}% accuracy")
+print(f"   Observation: ", end="")
+if depth_accuracies[-1] < depth_accuracies[-2]:
+    print("Too many layers can hurt performance!")
+else:
+    print("Performance improves with depth.")
+
+# ============================================================
+# STEP 5: Visualize Decision Boundaries
+# ============================================================
+print(f"\n[STEP 5] Visualizing decision boundaries...")
+
+fig, axes = plt.subplots(2, 3, figsize=(15, 10))
+
+# Test different configurations
+configs = [
+    ("Shallow & Narrow", (5,)),
+    ("Shallow & Wide", (100,)),
+    ("Medium", (20, 20)),
+    ("Deep & Narrow", (10, 10, 10)),
+    ("Deep & Wide", (50, 50, 50)),
+    ("Very Deep", (20, 20, 20, 20))
+]
+
+for idx, (title, hidden_layers) in enumerate(configs):
+    ax = axes[idx // 3, idx % 3]
+
+    # Train model
+    mlp = MLPClassifier(hidden_layer_sizes=hidden_layers, max_iter=500, random_state=42)
+    mlp.fit(X_train, y_train)
+    accuracy = accuracy_score(y_test, mlp.predict(X_test))
+
+    # Create mesh for decision boundary
+    h = 0.02
+    x_min, x_max = X[:, 0].min() - 0.5, X[:, 0].max() + 0.5
+    y_min, y_max = X[:, 1].min() - 0.5, X[:, 1].max() + 0.5
+    xx, yy = np.meshgrid(np.arange(x_min, x_max, h), np.arange(y_min, y_max, h))
+
+    # Predict on mesh
+    Z = mlp.predict(np.c_[xx.ravel(), yy.ravel()])
+    Z = Z.reshape(xx.shape)
+
+    # Plot
+    ax.contourf(xx, yy, Z, alpha=0.3, cmap='RdYlBu')
+    ax.scatter(X_test[y_test==0][:, 0], X_test[y_test==0][:, 1], c='blue', s=20, alpha=0.6)
+    ax.scatter(X_test[y_test==1][:, 0], X_test[y_test==1][:, 1], c='red', s=20, alpha=0.6)
+    ax.set_title(f'{title}\n{hidden_layers}\nAcc: {accuracy*100:.1f}%', fontsize=10, fontweight='bold')
+    ax.set_xlim(xx.min(), xx.max())
+    ax.set_ylim(yy.min(), yy.max())
+
+plt.suptitle('Decision Boundaries: Different Architectures', fontsize=16, fontweight='bold', y=1.02)
+plt.tight_layout()
+plt.show()
+
+# ============================================================
+# KEY TAKEAWAYS
+# ============================================================
+print("\n" + "=" * 60)
+print("🎓 KEY TAKEAWAYS")
+print("=" * 60)
+print("""
+1. WIDTH (neurons per layer):
+   • More neurons = more features learned at each layer
+   • Helps capture complex patterns
+   • Too wide can lead to overfitting
+   • Diminishing returns after optimal width
+
+2. DEPTH (number of layers):
+   • More layers = hierarchical feature learning
+   • Deeper networks learn abstract representations
+   • Too deep can cause vanishing gradients
+   • Best for very complex problems
+
+3. TRADE-OFF:
+   • Width ↑ = More capacity per layer
+   • Depth ↑ = More abstraction levels
+   • Optimal depends on problem complexity
+   • Balance is key!
+
+4. PRACTICAL GUIDELINE:
+   • Start with 2-3 hidden layers
+   • 10-100 neurons per layer
+   • Experiment and validate!
+""")
+
+print("=" * 60)
+print("✅ Analysis Complete!")
+print("=" * 60)
